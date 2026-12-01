@@ -1,5 +1,5 @@
 # D:\gtm-lab\W6 Hardening Real Self-Hosting\service.py
-import sys, os, csv, json
+import sys, os, csv, json, hmac
 from datetime import datetime
 
 from flask import Flask, request, jsonify
@@ -12,7 +12,9 @@ WEBHOOK_TOKEN = os.environ.get("WEBHOOK_TOKEN", "")
 
 def check_token(req):
     token = req.headers.get("X-Webhook-Token", "")
-    return token == WEBHOOK_TOKEN
+    if not WEBHOOK_TOKEN:
+        return False
+    return hmac.compare_digest(token.encode(), WEBHOOK_TOKEN.encode())
 
 DATA_DIR = os.environ.get("DATA_DIR", os.path.dirname(__file__))
 os.makedirs(DATA_DIR, exist_ok=True)
