@@ -39,6 +39,14 @@ def process():
     if "body" in lead and "company" not in lead:
         lead = lead["body"]
 
+    required = ["company", "industry", "country", "employees"]
+    if not isinstance(lead, dict):
+        return {"error": "body must be a JSON object"}, 400
+    missing = [f for f in required if lead.get(f) in (None, "")]
+    if missing:
+        log_run(lead.get("company", "unknown"), lead.get("industry", ""), 0, "", "rejected", "invalid_input")
+        return {"error": "missing fields: " + ", ".join(missing)}, 400
+
     score = score_company(lead)
     lead["icp_score"] = score.get("icp_score")
     lead["tier"] = score.get("tier")
