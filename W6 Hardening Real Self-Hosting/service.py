@@ -14,7 +14,10 @@ def check_token(req):
     token = req.headers.get("X-Webhook-Token", "")
     return token == WEBHOOK_TOKEN
 
-LOG_PATH = os.path.join(os.path.dirname(__file__), "pipeline_runs.log")
+DATA_DIR = os.environ.get("DATA_DIR", os.path.dirname(__file__))
+os.makedirs(DATA_DIR, exist_ok=True)
+LOG_PATH = os.path.join(DATA_DIR, "pipeline_runs.log")
+CSV_PATH = os.path.join(DATA_DIR, "pipeline_output.csv")
 
 def log_run(company, industry, score, tier, stage, status):
     entry = {
@@ -73,7 +76,7 @@ def process():
 @app.post("/commit")
 def commit():
     lead = request.get_json(force=True)
-    path = os.path.join(os.path.dirname(__file__), "pipeline_output.csv")
+    path = CSV_PATH
 
     # Idempotency check — skip if company already exists in CSV
     company = lead.get("company", "").strip().lower()

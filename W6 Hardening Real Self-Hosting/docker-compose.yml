@@ -1,5 +1,4 @@
 services:
-
   n8n:
     image: n8nio/n8n
     container_name: n8n
@@ -13,7 +12,6 @@ services:
       - N8N_SECURE_COOKIE=false
     volumes:
       - n8n_data:/home/node/.n8n
-
   gtm-service:
     build: .
     container_name: gtm-service
@@ -22,9 +20,13 @@ services:
       - "5000:5000"
     env_file:
       - .env
+    environment:
+      - DATA_DIR=/data
+    volumes:
+      - gtm_data:/data
     extra_hosts:
       - "host.docker.internal:host-gateway"
-
 volumes:
   n8n_data:
     external: true
+  gtm_data:
