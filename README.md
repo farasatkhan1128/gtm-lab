@@ -5,9 +5,9 @@ A lead-intake pipeline a GTM team can run on its own server. It validates inboun
 ## What it does
 1. A lead is POSTed as JSON (company, industry, country, employees) to an n8n webhook.
 2. A Flask service validates the fields (bad input gets a clean 400), scores the lead on industry, country and company size, and asks a local LLM for a summary, pain point and outreach line.
-3. If the model is unavailable or returns invalid JSON, the AI fields come back as  On approval the lead is committed to a CSV. Duplicates are detected and skipped. instead of failing the run.
+3. If the model is unavailable or returns invalid JSON, the AI fields come back as `[NEEDS REVIEW]` instead of failing the run.
 4. n8n posts the enriched lead to Slack and waits for a human to click Approve.
-5. On approval the lead is committed to a CSV, and to a Google Sheet. Duplicates are detected and skipped.
+5. On approval the lead is committed to a CSV. Duplicates are detected and skipped.
 6. Every run is logged as one JSON line.
 
 ## Architecture
@@ -17,7 +17,7 @@ A lead-intake pipeline a GTM team can run on its own server. It validates inboun
 n8n (self-hosted), Python 3.13 + Flask, Ollama (llama3.2:3b), Docker Compose, Oracle Cloud Free Tier VM (Ubuntu 22.04, 1 GB RAM), Slack.
 
 ## Design decisions
-- **Self-hosted, not SaaS.** - **Self-hosted, not SaaS.** Lead data is personal data, so I wanted it to stay on a server I control rather than pass through a SaaS vendor and an AI API. It also costs nothing to run, since the whole stack sits on Oracle's free tier.
+- **Self-hosted, not SaaS.** - Lead data is personal data, so I wanted it to stay on a server I control rather than pass through a SaaS vendor and an AI API. It also costs nothing to run, since the whole stack sits on Oracle's free tier.
 - **Logic in a Flask service, not n8n nodes.** Scoring and validation are plain Python that can be tested and versioned in Git. n8n only orchestrates.
 - **Local LLM with a fallback.** Lead data never leaves the server, and a missing model degrades the AI fields instead of breaking the pipeline.
 - **Human approval before write.** The AI suggests, a person decides.
