@@ -1,0 +1,48 @@
+# Self-Hosted AI GTM Lab
+
+A lead-intake pipeline a GTM team can run on its own server. It validates inbound leads, scores them against an ICP, drafts outreach with a **local** LLM, and waits for a human to approve before anything is saved.
+
+## What it does
+1. A lead is POSTed as JSON (company, industry, country, employees) to an n8n webhook.
+2. A Flask service validates the fields (bad input gets a clean 400), scores the lead on industry, country and company size, and asks a local LLM for a summary, pain point and outreach line.
+3. If the model is unavailable or returns invalid JSON, the AI fields come back as  On approval the lead is committed to a CSV. Duplicates are detected and skipped. instead of failing the run.
+4. n8n posts the enriched lead to Slack and waits for a human to click Approve.
+5. On approval the lead is committed to a CSV, and to a Google Sheet. Duplicates are detected and skipped.
+6. Every run is logged as one JSON line.
+
+## Architecture
+(diagram coming)
+
+## Stack
+n8n (self-hosted), Python 3.13 + Flask, Ollama (llama3.2:3b), Docker Compose, Oracle Cloud Free Tier VM (Ubuntu 22.04, 1 GB RAM), Slack.
+
+## Design decisions
+- **Self-hosted, not SaaS.** - **Self-hosted, not SaaS.** Lead data is personal data, so I wanted it to stay on a server I control rather than pass through a SaaS vendor and an AI API. It also costs nothing to run, since the whole stack sits on Oracle's free tier.
+- **Logic in a Flask service, not n8n nodes.** Scoring and validation are plain Python that can be tested and versioned in Git. n8n only orchestrates.
+- **Local LLM with a fallback.** Lead data never leaves the server, and a missing model degrades the AI fields instead of breaking the pipeline.
+- **Human approval before write.** The AI suggests, a person decides.
+- **Header token that fails closed.** If the secret isn't configured, every request is refused. The comparison is constant-time.
+- **Secret in an n8n credential, not typed into the node.** A header typed into the HTTP node shows in plain text on screen and in workflow exports. The token now lives in an encrypted Header Auth credential.
+- **Idempotent commit.** Retries and repeat submissions can't create duplicate records.
+- **Data in a Docker volume.** A rebuild once wiped the CSV and log. Both now live outside the container.
+
+## Run it
+1. Create `.env` with `WEBHOOK_TOKEN=<long random string>` and `OLLAMA_URL=<your Ollama address>`.
+2. `docker compose up -d`
+3. Import the workflow into n8n, add the token as a Header Auth credential, and POST a lead to `/webhook/lead-intake`.
+
+## What broke and how I fixed it
+- See [STRESS_TEST.md](W6%20Hardening%20Real%20Self-Hosting/STRESS_TEST.md): bad input, the 200-on-error gap, the token that failed open, and the rebuild that wiped data.
+- My ignore rules sat in a folder called `.gitignore` instead of a file, so Git never read them and `.env` was committed to this public repo. I rotated the token, stopped tracking `.env` and turned `.gitignore` back into a real file.
+
+## Known limitations
+- HTTP only. Next step is a domain plus HTTPS.
+- The public webhook has no auth of its own. The token protects Flask. Next step is Header Auth on the Webhook node.
+- n8n retries even 4xx errors, and every failure comes back as a 502.
+- Idempotency scans the whole CSV with no locking. At scale it would need a database.
+- Ollama isn't installed on the VPS, so AI fields show `[NEEDS REVIEW]` there.
+- Flask's port 5000 is published on the host. n8n reaches Flask over the Docker network, so that mapping can be removed.
+- The old tokens are still in Git history. They no longer work.
+
+## Repo layout
+One folder per week of the build, each with its own notes and code.
