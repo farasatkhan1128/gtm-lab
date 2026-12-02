@@ -11,43 +11,40 @@ A lead-intake pipeline a GTM team can run on its own server. It validates inboun
 6. Every run is logged as one JSON line.
 
 ## Architecture
-Mermaid
+
+```mermaid
 flowchart TD
-    caller["Lead source<br/>POST JSON"] --> webhook
-
-    subgraph vm["Oracle Cloud VM, Docker Compose"]
-        subgraph n8nbox["n8n container, port 5678"]
-            webhook["Webhook<br/>/webhook/lead-intake"]
-            process["Process (Flask)<br/>retries x3"]
-            approve["Slack: Send and Wait"]
-            commit["Commit (CSV)"]
-            ok["Respond to Webhook<br/>200 received"]
-            alert["Slack alert"]
-            err["Respond to Webhook1<br/>502 error"]
-        end
-        subgraph svc["gtm-service container, Flask"]
-            p["/process<br/>token check, validate, score"]
-            c["/commit<br/>dedupe, write row"]
-        end
-        vol[("gtm_data volume at /data<br/>pipeline_output.csv<br/>pipeline_runs.log")]
-    end
-
-    ollama["Ollama, local LLM<br/>not on the VPS, so fields become NEEDS REVIEW"]
-    slack["Slack channel<br/>a human clicks Approve"]
-
-    webhook --> process
-    process -- "X-Webhook-Token" --> p
-    p -. "summary, pain point, outreach line" .-> ollama
-    p -- "log" --> vol
-    process -- "success" --> approve
-    approve <--> slack
-    approve -- "approved" --> commit
-    commit -- "X-Webhook-Token" --> c
-    c -- "CSV row and log" --> vol
-    commit --> ok
-    process -- "error output" --> alert --> err
-    ```
-
+caller["Lead source<br/>POST JSON"] --> webhook
+subgraph vm["Oracle Cloud VM, Docker Compose"]
+subgraph n8nbox["n8n container, port 5678"]
+webhook["Webhook<br/>/webhook/lead-intake"]
+process["Process (Flask)<br/>retries x3"]
+approve["Slack: Send and Wait"]
+commit["Commit (CSV)"]
+ok["Respond to Webhook<br/>200 received"]
+alert["Slack alert"]
+err["Respond to Webhook1<br/>502 error"]
+end
+subgraph svc["gtm-service container, Flask"]
+p["/process<br/>token check, validate, score"]
+c["/commit<br/>dedupe, write row"]
+end
+vol[("gtm_data volume at /data<br/>pipeline_output.csv<br/>pipeline_runs.log")]
+end
+ollama["Ollama, local LLM<br/>not on the VPS, so fields become NEEDS REVIEW"]
+slack["Slack channel<br/>a human clicks Approve"]
+webhook --> process
+process -- "X-Webhook-Token" --> p
+p -. "summary, pain point, outreach line" .-> ollama
+p -- "log" --> vol
+process -- "success" --> approve
+approve <--> slack
+approve -- "approved" --> commit
+commit -- "X-Webhook-Token" --> c
+c -- "CSV row and log" --> vol
+commit --> ok
+process -- "error output" --> alert --> err
+```
 
 ## Stack
 n8n (self-hosted), Python 3.13 + Flask, Ollama (llama3.2:3b), Docker Compose, Oracle Cloud Free Tier VM (Ubuntu 22.04, 1 GB RAM), Slack.
