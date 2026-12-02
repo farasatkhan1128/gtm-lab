@@ -2,6 +2,13 @@
 
 A lead-intake pipeline a GTM team can run on its own server. It validates inbound leads, scores them against an ICP, drafts outreach with a **local** LLM, and waits for a human to approve before anything is saved.
 
+## Demo
+A lead is posted from PowerShell, a human approves it in Slack, and the caller gets a 200.
+
+![Demo: lead posted, approved in Slack, 200 returned](docs/demo.gif)
+
+The AI fields show `[NEEDS REVIEW]` because Ollama isn't installed on the VPS. The fallback is doing its job.
+
 ## What it does
 1. A lead is POSTed as JSON (company, industry, country, employees) to an n8n webhook.
 2. A Flask service validates the fields (bad input gets a clean 400), scores the lead on industry, country and company size, and asks a local LLM for a summary, pain point and outreach line.
@@ -46,15 +53,32 @@ commit --> ok
 process -- "error output" --> alert --> err
 ```
 
+## Screenshots
+**The n8n workflow.** Success path on top, error path below.
+
+![n8n Lead Intake workflow](docs/01-n8n-workflow.png)
+
+**The approval message in Slack.**
+
+![Slack approval message with Approve button](docs/02-slack-approval.png)
+
+**What the caller sees after approval.**
+
+![PowerShell showing a 200 response](docs/03-powershell-200.png)
+
+**The committed row on the server.**
+
+![CSV output on the server](docs/04-csv-output.png)
+
 ## Stack
 n8n (self-hosted), Python 3.13 + Flask, Ollama (llama3.2:3b), Docker Compose, Oracle Cloud Free Tier VM (Ubuntu 22.04, 1 GB RAM), Slack.
 
 ## Design decisions
-- **Self-hosted, not SaaS.** - Lead data is personal data, so I wanted it to stay on a server I control rather than pass through a SaaS vendor and an AI API. It also costs nothing to run, since the whole stack sits on Oracle's free tier.
+- **Self-hosted, not SaaS.** Lead data is personal data, so I wanted it to stay on a server I control rather than pass through a SaaS vendor and an AI API. It also costs nothing to run, since the whole stack sits on Oracle's free tier.
 - **Logic in a Flask service, not n8n nodes.** Scoring and validation are plain Python that can be tested and versioned in Git. n8n only orchestrates.
 - **Local LLM with a fallback.** Lead data never leaves the server, and a missing model degrades the AI fields instead of breaking the pipeline.
-- **Human approval before write.** The AI suggests, a person decides.
-- **Header token that fails closed.** If the secret isn't configured, every request is refused. The comparison is constant-time.
+- **Human approval before write.** Nothing reaches the CSV until someone clicks Approve in Slack. The trade-off is that the caller waits for that click, so the next fix is an early 202 reply.
+- **Header token that fails closed.** Before the fix, an unset `WEBHOOK_TOKEN` and a missing header were both empty strings, so `"" == ""` let every request through. Now an unset token means every request gets a 401, and the check uses `hmac.compare_digest`.
 - **Secret in an n8n credential, not typed into the node.** A header typed into the HTTP node shows in plain text on screen and in workflow exports. The token now lives in an encrypted Header Auth credential.
 - **Idempotent commit.** Retries and repeat submissions can't create duplicate records.
 - **Data in a Docker volume.** A rebuild once wiped the CSV and log. Both now live outside the container.
