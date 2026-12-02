@@ -11,7 +11,7 @@ A lead-intake pipeline a GTM team can run on its own server. It validates inboun
 6. Every run is logged as one JSON line.
 
 ## Architecture
-```mermaid
+Mermaid
 flowchart TD
     caller["Lead source<br/>POST JSON"] --> webhook
 
@@ -47,6 +47,7 @@ flowchart TD
     commit --> ok
     process -- "error output" --> alert --> err
     ```
+
 
 ## Stack
 n8n (self-hosted), Python 3.13 + Flask, Ollama (llama3.2:3b), Docker Compose, Oracle Cloud Free Tier VM (Ubuntu 22.04, 1 GB RAM), Slack.
